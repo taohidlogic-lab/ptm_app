@@ -1,0 +1,38 @@
+name: Build PTM APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Scaffold Flutter app & apply PTM code
+        run: |
+          flutter create --org com.ptm.app --project-name ptm_app ptm_build
+          cp repo/pubspec.yaml ptm_build/pubspec.yaml
+          cp repo/android/app/src/main/AndroidManifest.xml ptm_build/android/app/src/main/AndroidManifest.xml
+          cp repo/lib/main.dart ptm_build/lib/main.dart
+          sed -i 's/android:label="[^"]*"/android:label="PTM"/' ptm_build/android/app/src/main/AndroidManifest.xml
+
+      - name: Build release APK
+        working-directory: ptm_build
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ptm-release-apk
+          path: ptm_build/build/app/outputs/flutter-apk/app-release.apk
